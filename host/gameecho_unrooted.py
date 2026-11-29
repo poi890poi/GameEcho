@@ -1,4 +1,4 @@
-"""Read-only, bounded non-root Android measurement. No PMU or power inference."""
+"""Bounded non-root Android measurement; CLI sleeps the display after capture."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -10,6 +10,8 @@ import shlex
 import statistics
 import subprocess
 import time
+import sys
+from gameecho_device import test_device, shell as device_shell
 
 
 def proc_stat(text):
@@ -177,8 +179,13 @@ def main():
     p.add_argument('--seconds', type=int, default=10); p.add_argument('--interval', type=float, default=1)
     p.add_argument('--layer', help='Exact surface name; otherwise choose a unique target BLAST SurfaceView')
     p.add_argument('--kgsl', action='store_true', help='Opt-in Qualcomm GPU busy diagnostic; not a validated load counter')
-    try: capture(p.parse_args())
-    except (OSError, ValueError, subprocess.SubprocessError) as exc: p.exit(1, 'GameEcho non-root: ' + str(exc) + '\n')
+    args = p.parse_args(); cleanup = {}
+    try:
+        with test_device(args.adb, args.serial, cleanup):
+            try: capture(args)
+            finally: device_shell(args.adb, args.serial, "input keyevent KEYCODE_HOME")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc: p.exit(1, 'GameEcho non-root: ' + str(exc) + '\n')
+    finally: print('Display cleanup: ' + json.dumps(cleanup), file=sys.stderr)
 
 
 if __name__ == '__main__': main()

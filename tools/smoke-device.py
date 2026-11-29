@@ -10,6 +10,8 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'host'))
+from gameecho_device import test_device
 spec = importlib.util.spec_from_file_location('gameecho', ROOT / 'host/gameecho.py')
 ge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ge)
@@ -20,6 +22,20 @@ def main():
     parser.add_argument('--adb', default='adb'); parser.add_argument('--serial', required=True)
     parser.add_argument('--apk', required=True); parser.add_argument('--output-dir', default='artifacts/device-smoke')
     args = parser.parse_args()
+    receipt = {}
+    try:
+        with test_device(args.adb, args.serial, receipt):
+            try:
+                run_tests(args)
+            finally:
+                ge.Adb(args.adb, args.serial).run('shell', 'am force-stop ' + ge.APP)
+    finally:
+        output = Path(args.output_dir); output.mkdir(parents=True, exist_ok=True)
+        ge.write_json(output / 'cleanup.json', receipt)
+        print('Display cleanup:', receipt)
+
+
+def run_tests(args):
     output = Path(args.output_dir); output.mkdir(parents=True, exist_ok=True)
     adb = ge.Adb(args.adb, args.serial)
     profile = output / 'demo.json'

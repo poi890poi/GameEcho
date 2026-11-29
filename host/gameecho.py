@@ -15,6 +15,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gameecho_context as context
+from gameecho_device import test_device, shell as device_shell
 
 APP = 'dev.gameecho.poc'
 
@@ -335,10 +336,16 @@ def main():
                         destination.write_text(context.markdown(document), encoding='utf-8')
                     print(json.dumps(assessment, indent=2))
                     if args.strict and not assessment['ready_for_review']: raise ValueError('Critical context requires review')
-        elif args.command == 'record':
-            record(args)
-        elif args.command == 'replay':
-            replay(args)
+        elif args.command in ('record', 'replay'):
+            cleanup = {}
+            try:
+                with test_device(args.adb, args.serial, cleanup):
+                    try:
+                        (record if args.command == 'record' else replay)(args)
+                    finally:
+                        device_shell(args.adb, args.serial, 'input keyevent KEYCODE_HOME')
+            finally:
+                print('Display cleanup: ' + json.dumps(cleanup), file=sys.stderr)
         elif args.command == 'compare':
             original = Path(args.original).read_bytes(); reproduced = Path(args.replay_capture).read_bytes()
             if hashlib.sha256(original).digest() == hashlib.sha256(reproduced).digest():
