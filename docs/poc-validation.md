@@ -1,5 +1,7 @@
 # POC validation: 29 November 2026
 
+Version 0.2 adds context collection/review and Android context display/export. Its host suite now has 25 passing tests. Read-only S20 FE discovery returned 110 observations; supplied context and its semantic hash survived a complete replay/export. Native workload execution is unchanged. See the [context guide](human-context.md) for the new contract and limitations. The initial 0.1 measurements below remain historical evidence, not new fidelity results.
+
 The implementation runs, but original-game recording/replay equivalence has not been established.
 
 ## Contract

@@ -1,6 +1,7 @@
 package dev.gameecho.poc;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
@@ -57,6 +58,7 @@ public final class MainActivity extends Activity {
         TextView subtitle = new TextView(this);
         subtitle.setText("PMU-shaped CPU work + explicit memory/GPU approximations\nNo measured game or power equivalence yet."); layout.addView(subtitle);
         importButton = button(layout, "Import profile", v -> chooseProfile());
+        button(layout, "Hardware & game context", v -> showContext());
         startButton = button(layout, "Start replay", v -> startReplay()); startButton.setEnabled(false);
         button(layout, "Stop", v -> cancelReplay());
         exportButton = button(layout, "Export latest result", v -> exportResult());
@@ -106,7 +108,56 @@ public final class MainActivity extends Activity {
         startButton.setEnabled(true);
         status.setText(profile.kind + "\n" + profile.instructions.length + " CPU workers · " + profile.duration / 1e9 + " seconds\nMemory assumption: "
                 + profile.memoryPercent + "% · " + profile.workingSet + " MiB/worker\nGPU: " + profile.json.getString("gpu_mode")
-                + "\nReplay SoC: " + deviceSoc + "\nCPU affinity: " + profile.pin);
+                + "\nReplay SoC: " + deviceSoc + "\nCPU affinity: " + profile.pin + contextSummary());
+    }
+
+    private String contextSummary() throws Exception {
+        if (profile.humanContext == null) return "\nHardware/game context: not supplied";
+        JSONObject entries = profile.humanContext.getJSONObject("document").getJSONObject("entries");
+        return "\nGame engine: " + contextValue(entries, "game.engine") + "\nGraphics API: " + contextValue(entries, "render.api")
+                + "\nCritical context gaps: " + profile.humanContext.getJSONObject("review").getJSONArray("missing_critical").length()
+                + "\nSupplied context is not independently verified.";
+    }
+
+    private String contextValue(JSONObject entries, String key) {
+        JSONObject entry = entries.optJSONObject(key);
+        return entry == null || entry.isNull("value") ? "unknown" : String.valueOf(entry.opt("value"));
+    }
+
+    private void showContext() {
+        if (profile == null || profile.humanContext == null) {
+            new AlertDialog.Builder(this).setTitle("Hardware & game context")
+                    .setMessage("No context attached. Use the PC tool's context init and context guide commands, then record or compile with --context.")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
+        try {
+            JSONObject entries = profile.humanContext.getJSONObject("document").getJSONObject("entries");
+            StringBuilder message = new StringBuilder("Supplied information; sources are not independently verified. Replay settings remain explicit.\n\n");
+            JSONObject observations = profile.humanContext.getJSONObject("document").optJSONObject("observations");
+            if (observations != null) {
+                message.append("Phone observations (kept separate):\n");
+                for (String key : new String[]{"device.soc", "device.model", "cpu.abi", "cpu.present", "cpu.online", "memory.os_total_kib"}) {
+                    JSONObject observed = observations.optJSONObject(key);
+                    if (observed != null) message.append(key).append(": ").append(observed.optString("value", "unavailable")).append("\n");
+                }
+                message.append(observations.length()).append(" observations retained in the exported result. OS-visible memory is not installed RAM capacity.\n\n");
+            }
+            message.append("Human-supplied entries:\n\n");
+            java.util.Iterator<String> keys = entries.keys();
+            while (keys.hasNext()) {
+                String key = keys.next(); JSONObject entry = entries.getJSONObject(key);
+                message.append(key).append(": ").append(contextValue(entries, key)).append("\nBasis: ")
+                        .append(entry.optString("basis", "unknown")).append("\nSource: ").append(entry.optString("source", ""));
+                if (!entry.optString("note", "").isEmpty()) message.append("\nNote: ").append(entry.getString("note"));
+                message.append("\n\n");
+            }
+            JSONObject review = profile.humanContext.getJSONObject("review");
+            message.append("Critical gaps: ").append(review.getJSONArray("missing_critical").length())
+                    .append("\nWarnings: ").append(review.optJSONArray("warnings"))
+                    .append("\nSuggested experiments: ").append(review.optJSONArray("recommendations"));
+            new AlertDialog.Builder(this).setTitle("Hardware & game context").setMessage(message.toString()).setPositiveButton("Close", null).show();
+        } catch (Exception e) { showError(e); }
     }
 
     private String deviceSoc() throws Exception {
@@ -144,6 +195,7 @@ public final class MainActivity extends Activity {
                 report.put("version", 1).put("profile_sha256", hash).put("kind", p.kind).put("device", Build.MODEL)
                         .put("soc", deviceSoc()).put("build_fingerprint", Build.FINGERPRINT)
                         .put("requested_duration_ns", p.duration).put("measurement", "runtime telemetry, not independent PMU validation");
+                if (p.humanContext != null) report.put("human_context", new JSONObject(p.humanContext.toString()));
                 List<Future<String>> results = new ArrayList<>();
                 for (int i = 0; i < p.instructions.length; ++i) {
                     final int w = i;

@@ -13,6 +13,7 @@ final class Profile {
     final boolean pin;
     final long duration;
     final String soc, kind;
+    final JSONObject humanContext;
 
     static long integer(Object value, long low, long high, String field) {
         if (!(value instanceof Number)) throw new IllegalArgumentException(field + " must be numeric");
@@ -24,6 +25,14 @@ final class Profile {
 
     Profile(JSONObject object) throws Exception {
         json = object;
+        humanContext = json.has("human_context") ? json.getJSONObject("human_context") : null;
+        if (humanContext != null) {
+            if (!humanContext.getString("sha256").matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid context digest");
+            JSONObject document = humanContext.getJSONObject("document");
+            integer(document.get("version"), 1, 1, "context version");
+            document.getJSONObject("entries");
+            humanContext.getJSONObject("review").getJSONArray("missing_critical");
+        }
         if (integer(json.get("version"), 1, 1, "version") != 1) throw new IllegalArgumentException("Unsupported profile");
         kind = json.getString("kind");
         if (!kind.equals("pmu-synthetic") && !kind.equals("synthetic-demo")) throw new IllegalArgumentException("Unknown profile kind");

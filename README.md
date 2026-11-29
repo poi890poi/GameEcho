@@ -6,6 +6,14 @@ GameEcho is a PC-assisted Android workload recording and replay experiment.
 
 Start with the [POC guide](docs/poc.md) for build, record, compile, replay, and comparison commands. See [validation results](docs/poc-validation.md) for observed checks and limitations.
 
+Version 0.2 adds a [human hardware/game context guide](docs/human-context.md): read-only phone discovery, an interactive questionnaire, typed core/cache/DRAM wizards, source/assumption tracking, and context propagation into recordings, profiles, and Android results.
+
+```sh
+python host/gameecho.py context init --output artifacts/game.context.json
+python host/gameecho.py context guide artifacts/game.context.json
+python host/gameecho.py context review artifacts/game.context.json --output artifacts/context-review.md
+```
+
 Read [the project specification](docs/project-specification.md) for the problem, requirements, architecture, methods, validation gates, and implementation stages.
 
 The central principle is to preserve work and dependencies, then measure the resulting CPU load, GPU load, memory traffic, frame timing, and energy. Exact equivalence to an arbitrary game is not assumed. A separate calibrated-load mode may match selected measurements on a specific device, but must not be presented as a portable game benchmark.

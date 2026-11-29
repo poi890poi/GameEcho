@@ -1,4 +1,6 @@
-# GameEcho 0.1 POC
+# GameEcho POC
+
+Version 0.2 adds the [human hardware/game context workflow](human-context.md). It supplies architecture, memory hierarchy, engine/render settings, and evidence without silently altering workload parameters. The recorder and replay mechanisms below remain the same.
 
 ## Scope and priorities
 

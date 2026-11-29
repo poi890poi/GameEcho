@@ -13,6 +13,9 @@ import sys
 import time
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gameecho_context as context
+
 APP = 'dev.gameecho.poc'
 
 
@@ -53,7 +56,7 @@ def kgsl_duty(raw):
 
 
 def compile_capture(records, max_workers=16, memory_percent=0, working_set_mib=8,
-                    gpu_mode='off', gpu_duty=0.0, pin=False):
+                    gpu_mode='off', gpu_duty=0.0, pin=False, human_context=None, require_context=False):
     devices = [r for r in records if r.get('type') == 'device']
     headers = [r for r in records if r.get('type') == 'header']
     samples = [r for r in records if r.get('type') == 'sample']
@@ -64,6 +67,17 @@ def compile_capture(records, max_workers=16, memory_percent=0, working_set_mib=8
         raise ValueError('Unsupported or inconsistent capture metadata')
     if len(devices) != 1 or not devices[0].get('soc'):
         raise ValueError('Capture requires recording-device SoC metadata')
+    embedded = [r.get('context') for r in records if r.get('type') == 'context']
+    if len(embedded) > 1: raise ValueError('Capture contains multiple contexts')
+    if embedded:
+        saved = embedded[0]
+        if not isinstance(saved, dict) or 'document' not in saved or saved.get('sha256') != context.digest(context.validate(saved['document'])):
+            raise ValueError('Embedded context hash/schema mismatch')
+        if human_context is not None and context.digest(human_context) != saved['sha256']:
+            raise ValueError('External context differs from capture context; do not silently replace recording provenance')
+        human_context = saved['document']
+    if require_context and human_context is None: raise ValueError('Context required; run context init and context guide')
+    bound_context = context.envelope(human_context, devices[0], require_context) if human_context is not None else None
     number(max_workers, 1, 16, 'max workers')
     number(memory_percent, 0, 100, 'memory percentage')
     if working_set_mib not in (1, 2, 4, 8, 16):
@@ -119,7 +133,7 @@ def compile_capture(records, max_workers=16, memory_percent=0, working_set_mib=8
         workers.append({'source_thread': key, 'name': name,
                         'instructions': [b['values'].get(key, {}).get('instructions', 0) for b in bins],
                         'cpus': [b['values'].get(key, {}).get('cpu', -1) for b in bins]})
-    return {'version': 1, 'kind': 'pmu-synthetic', 'soc': devices[0]['soc'],
+    result = {'version': 1, 'kind': 'pmu-synthetic', 'soc': devices[0]['soc'],
             'duration_ns': previous_end, 'offset_ns': [b['offset_ns'] for b in bins],
             'span_ns': [b['span_ns'] for b in bins], 'workers': workers,
             'memory_percent': memory_percent, 'working_set_mib': working_set_mib,
@@ -130,6 +144,18 @@ def compile_capture(records, max_workers=16, memory_percent=0, working_set_mib=8
                       'GPU duty is a wall-time draw budget, not a reproduced GPU instruction stream.',
                       'Thread polling can miss short-lived threads; no frame/task dependency reconstruction.',
                       'Power, real-game FPS, and workload equivalence remain unvalidated.']}
+    if bound_context is not None:
+        result['human_context'] = bound_context
+        roles = human_context['entries']['threads.roles']['value'] or []
+        for worker in workers:
+            matches = [role for role in roles if role['name'] == worker['name']]
+            if matches:
+                worker['human_role'] = {'role': matches[0]['role'], 'note': matches[0].get('note', ''),
+                                        'basis': human_context['entries']['threads.roles']['basis'],
+                                        'source': human_context['entries']['threads.roles']['source']}
+    else:
+        result['notes'].append('No hardware/game context supplied. Use context init and guide to document critical unknowns.')
+    return result
 
 
 class Adb:
@@ -169,6 +195,8 @@ def record(args):
         raise ValueError('Cannot identify recording SoC')
     metadata = {'type': 'device', 'soc': soc, 'model': adb.text('shell', 'getprop ro.product.model'),
                 'fingerprint': adb.text('shell', 'getprop ro.build.fingerprint'), 'package': args.package}
+    supplied = context.load(args.context) if args.context else None
+    bound_context = context.envelope(supplied, metadata) if supplied is not None else None
     directory = '/data/local/tmp/gameecho-' + uuid.uuid4().hex
     binary = directory + '/record'
     output = Path(args.output)
@@ -182,6 +210,8 @@ def record(args):
             command = 'su -c ' + shlex.quote(command)
         with output.open('wb') as stream:
             stream.write((json.dumps(metadata) + '\n').encode('utf-8'))
+            if bound_context is not None:
+                stream.write((json.dumps({'type': 'context', 'context': bound_context}) + '\n').encode('utf-8'))
             stream.flush()
             adb.run('exec-out', command, stdout=stream, timeout=args.seconds + 30)
     finally:
@@ -251,6 +281,7 @@ def main():
     rec.add_argument('--seconds', type=int, default=10); rec.add_argument('--interval-ms', type=int, default=200)
     rec.add_argument('--kgsl', action='store_true', help='Opt in to vendor KGSL busy/total reads')
     rec.add_argument('--output', required=True)
+    rec.add_argument('--context', help='Human hardware/game context to bind to this recording')
     comp = commands.add_parser('compile')
     comp.add_argument('capture'); comp.add_argument('--output', required=True)
     comp.add_argument('--max-workers', type=int, default=16)
@@ -259,17 +290,52 @@ def main():
     comp.add_argument('--gpu-mode', choices=['off', 'kgsl', 'fixed'], default='off')
     comp.add_argument('--gpu-duty', type=float, default=0.0)
     comp.add_argument('--pin-recorded-cpu', action='store_true')
+    comp.add_argument('--context', help='Attach context to an older capture without embedded context')
+    comp.add_argument('--require-context', action='store_true', help='Require supplied, non-assumed critical information; not a fidelity check')
     demo = commands.add_parser('demo', help='Generate synthetic input for plumbing tests; not a recorded game')
     demo.add_argument('--soc', default='demo'); demo.add_argument('--output', required=True)
     demo.add_argument('--gpu-duty', type=float, default=0.2)
+    demo.add_argument('--context', help='Attach human context for UI/provenance smoke tests')
     play = commands.add_parser('replay', help='Install optional debug APK, import profile, run, and retrieve telemetry')
     play.add_argument('--adb', default='adb'); play.add_argument('--serial', required=True)
     play.add_argument('--profile', required=True); play.add_argument('--apk'); play.add_argument('--output', required=True)
     compare = commands.add_parser('compare', help='Compare separate original/replay captures; no inferred power or FPS')
     compare.add_argument('original'); compare.add_argument('replay_capture'); compare.add_argument('--output', required=True)
+    ctx = commands.add_parser('context', help='Collect, guide, validate, and review human hardware/game information')
+    actions = ctx.add_subparsers(dest='context_command', required=True)
+    init = actions.add_parser('init'); init.add_argument('--output', required=True)
+    init.add_argument('--adb', default='adb'); init.add_argument('--serial', help='Optional read-only phone discovery')
+    init.add_argument('--package', help='Known recording game package')
+    guided = actions.add_parser('guide'); guided.add_argument('path'); guided.add_argument('--all', action='store_true', help='Include optional fields')
+    edit = actions.add_parser('set'); edit.add_argument('path'); edit.add_argument('--field', choices=list(context.FIELDS), required=True)
+    edit.add_argument('--value', required=True); edit.add_argument('--basis', choices=context.BASES, required=True)
+    edit.add_argument('--source', default=''); edit.add_argument('--note', default='')
+    review = actions.add_parser('review'); review.add_argument('path'); review.add_argument('--output', help='Optional Markdown report path')
+    review.add_argument('--strict', action='store_true', help='Fail on critical gaps, assumptions, or identity conflicts')
     args = parser.parse_args()
     try:
-        if args.command == 'record':
+        if args.command == 'context':
+            if args.context_command == 'init':
+                if Path(args.output).exists(): raise ValueError('Context already exists; use guide or set to update it')
+                document = context.new_context()
+                if args.serial: document['observations'] = context.probe(Adb(args.adb, args.serial))
+                if args.package: context.set_fact(document, 'game.package', args.package, 'reported', 'Supplied to context init by operator')
+                context.save(args.output, document)
+                print('Created context with {} observations; run context guide {}'.format(len(document['observations']), args.output))
+            else:
+                document = context.load(args.path)
+                if args.context_command == 'guide': context.guide(document, args.path, all_fields=args.all)
+                elif args.context_command == 'set':
+                    context.set_fact(document, args.field, context.parse_value(args.field, args.value), args.basis, args.source, args.note)
+                    context.save(args.path, document)
+                else:
+                    assessment = context.review(document)
+                    if args.output:
+                        destination = Path(args.output); destination.parent.mkdir(parents=True, exist_ok=True)
+                        destination.write_text(context.markdown(document), encoding='utf-8')
+                    print(json.dumps(assessment, indent=2))
+                    if args.strict and not assessment['ready_for_review']: raise ValueError('Critical context requires review')
+        elif args.command == 'record':
             record(args)
         elif args.command == 'replay':
             replay(args)
@@ -290,20 +356,23 @@ def main():
                 raise ValueError('Capture exceeds the 128 MiB POC input limit')
             records = [json.loads(line) for line in raw.decode('utf-8').splitlines() if line.strip()]
             result = compile_capture(records, args.max_workers, args.memory_percent, args.working_set_mib,
-                                     args.gpu_mode, args.gpu_duty, args.pin_recorded_cpu)
+                                     args.gpu_mode, args.gpu_duty, args.pin_recorded_cpu,
+                                     context.load(args.context) if args.context else None, args.require_context)
             result['capture_sha256'] = hashlib.sha256(raw).hexdigest()
             write_json(args.output, result)
             print('Compiled {} workers; {:.2%} captured instruction coverage'.format(len(result['workers']), result['instruction_coverage']))
         else:
             number(args.gpu_duty, 0, 0.9, 'GPU duty')
             count, span = 25, 200000000
-            write_json(args.output, {'version': 1, 'kind': 'synthetic-demo', 'soc': args.soc,
+            result = {'version': 1, 'kind': 'synthetic-demo', 'soc': args.soc,
                 'duration_ns': count * span, 'offset_ns': [i * span for i in range(count)], 'span_ns': [span] * count,
                 'workers': [{'name': 'demo-' + str(i), 'source_thread': 'synthetic-' + str(i),
                              'instructions': [3400000 * (1 + (b // 5) % 3) for b in range(count)], 'cpus': [-1] * count} for i in range(2)],
                 'memory_percent': 20, 'working_set_mib': 4, 'pin_recorded_cpu': False,
                 'gpu_mode': 'fixed', 'gpu_duty': [args.gpu_duty] * count,
-                'notes': ['Synthetic smoke-test input. No game recording or accuracy claim.']})
+                'notes': ['Synthetic smoke-test input. No game recording or accuracy claim.']}
+            if args.context: result['human_context'] = context.envelope(context.load(args.context))
+            write_json(args.output, result)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.exit(1, 'GameEcho: ' + str(exc) + '\n')
 

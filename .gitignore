@@ -12,6 +12,7 @@
 perf.data*
 *.hprof
 *.trace
+*.context.json
 *.etl
 *.npy
 *.npz

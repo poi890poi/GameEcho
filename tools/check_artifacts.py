@@ -52,6 +52,7 @@ def main():
             failures.append(f"Blob exceeds 1 MiB; explicit review required: {path}")
         if (blocked_dirs.intersection(name.parts) or name.suffix.lower() in blocked_suffixes
                 or name.name.startswith("perf.data") or name.name.endswith(".perf.data")
+                or name.name.endswith(".context.json")
                 or (name.name.startswith(".env") and name.name != ".env.example")
                 or name.name == "local.properties" or path.startswith("results/raw/")):
             failures.append(f"Generated/private artifact must not be tracked without explicit review: {path}")
