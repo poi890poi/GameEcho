@@ -1,8 +1,10 @@
 # GameEcho
 
-GameEcho is a proposed PC-assisted tool for recording an Android game's workload and generating an Android app workload that can be replayed and measured.
+GameEcho is a PC-assisted Android workload recording and replay experiment.
 
-**Status: design only.** This repository contains the project definition and artifact controls. It does not yet contain a working recorder, workload compiler, or Android replay app. No replay accuracy or device performance has been measured.
+**Status: working replay POC; rooted gameplay recording validation is pending.** The Android app has run synthetic CPU, memory, and GPU workloads on a Galaxy S20 FE (SM8250). This demonstrates execution and control flow, not game-performance or power equivalence.
+
+Start with the [POC guide](docs/poc.md) for build, record, compile, replay, and comparison commands. See [validation results](docs/poc-validation.md) for observed checks and limitations.
 
 Read [the project specification](docs/project-specification.md) for the problem, requirements, architecture, methods, validation gates, and implementation stages.
 
@@ -10,10 +12,10 @@ The central principle is to preserve work and dependencies, then measure the res
 
 ## Initial scope
 
-- One Android ARM64 device and one accessible Vulkan game or sample.
+- Rooted ARM64 recording phone with working ARM PMU access; replay phone with the same SoC.
 - A short, repeatable scene with known capture permissions.
 - PC orchestration and analysis, with capture performed on the phone.
-- A native Android replay runtime combining CPU work, memory access, synchronization, and graphics work.
+- A native Android replay runtime combining nominal CPU instruction work, explicit memory-loop settings, and synthetic OpenGL ES graphics work.
 - Independent validation against repeated runs of the original application.
 
 ## Repository contents
@@ -21,6 +23,13 @@ The central principle is to preserve work and dependencies, then measure the res
 | Path | Purpose |
 | --- | --- |
 | `docs/project-specification.md` | Problem, requirements, design, methods, and research findings |
+| `docs/poc.md` | POC capabilities, boundaries, and operating instructions |
+| `host/gameecho.py` | PC record/compile/replay/compare commands |
+| `native/` | PMU recorder, native replay workers, ARM64 kernels |
+| `app/` | Android app, profile validation, and synthetic GPU renderer |
+| `tests/` | Host compiler regression tests |
+| `tools/build-poc.ps1` | Build/lint the APK and build the recorder |
+| `tools/smoke-device.py` | Device checks for replay, import integrity, cancellation, and SoC rejection |
 | `tools/check_artifacts.py` | Check tracked paths, blob sizes, and the changed-file payload |
 | `.github/workflows/repository-check.yml` | Run artifact checks on pushes and pull requests |
 
@@ -31,6 +40,7 @@ Keep raw captures, screenshots, telemetry, binaries, generated datasets, caches,
 Before committing, stage individual files and run:
 
 ```sh
+python -m unittest discover -s tests -v
 python tools/check_artifacts.py
 git diff --cached --check
 git diff --cached

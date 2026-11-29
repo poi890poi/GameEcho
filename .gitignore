@@ -20,6 +20,8 @@ perf.data*
 *.onnx
 
 # Build output, dependencies and local configuration
+/build/
+/.tools/
 .gradle/
 .cxx/
 **/build/

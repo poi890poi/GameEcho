@@ -2,7 +2,7 @@
 
 Date: 29 November 2026
 
-Status: proposed design; no device experiments completed
+Status: broader design reference. A narrower [initial POC](poc.md) is now implemented; see [validation scope](poc-validation.md). Most fidelity goals below remain unvalidated.
 
 ## 1. Problem
 
@@ -24,7 +24,7 @@ For example, a cache-resident loop and a pointer chase through a large allocatio
 
 Capture runs on an Android phone; the PC is the controller and analyzer. An emulator recording is not treated as a hardware-equivalent phone recording.
 
-The initial target is ARM64 and Vulkan. Game source access, target phone models, root or engineering-build access, and acceptable capture overhead have not been selected. The first experiment must establish those constraints before promising capture fidelity. Source access enables richer instrumentation and an in-engine replay baseline; retail third-party apps may expose only a subset of the required observations.
+The broader target is ARM64 and Vulkan. The initial POC uses synthetic OpenGL ES rendering to reduce scope. The user has specified a rooted recording phone with ARM PMU and a replay phone with the same SoC. Game source access, the rooted target phone, and acceptable capture overhead remain open. Source access enables richer instrumentation and an in-engine replay baseline; retail third-party apps may expose only a subset of the required observations.
 
 ## 2. Goals and boundaries
 
@@ -215,4 +215,4 @@ The primary risk is under-observation: several different workloads can fit the s
 
 Before implementation, select the primary use case, an accessible game or sample, the first phone and its capture privileges, the power measurement method, and whether the first replay must reproduce visible graphics. Prioritize work-preserving replay by default; retain calibrated-load replay as a separately labeled future mode.
 
-This milestone creates documentation and repository checks only. It changes no Android device, game, existing project, or release track. Verification consists of Markdown structure/link review, artifact-control checks, explicit staged-file review, and remote commit readback. Device and runtime tests remain unrun because the implementation does not yet exist.
+The original documentation milestone created this specification and repository checks. The later POC adds a recorder, host tools, and Android replay app; its concrete changes and device tests are described in the linked POC documents. No Google Play release or other application change is part of this work.

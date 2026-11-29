@@ -1,0 +1,69 @@
+package dev.gameecho.poc;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+final class Profile {
+    final JSONObject json;
+    final long[] offsets, spans;
+    final long[][] instructions;
+    final int[][] cpus;
+    final double[] gpuDuty;
+    final int memoryPercent, workingSet;
+    final boolean pin;
+    final long duration;
+    final String soc, kind;
+
+    static long integer(Object value, long low, long high, String field) {
+        if (!(value instanceof Number)) throw new IllegalArgumentException(field + " must be numeric");
+        double d = ((Number) value).doubleValue();
+        long n = ((Number) value).longValue();
+        if (!Double.isFinite(d) || d != n || n < low || n > high) throw new IllegalArgumentException("Invalid " + field);
+        return n;
+    }
+
+    Profile(JSONObject object) throws Exception {
+        json = object;
+        if (integer(json.get("version"), 1, 1, "version") != 1) throw new IllegalArgumentException("Unsupported profile");
+        kind = json.getString("kind");
+        if (!kind.equals("pmu-synthetic") && !kind.equals("synthetic-demo")) throw new IllegalArgumentException("Unknown profile kind");
+        soc = json.getString("soc");
+        if (soc.isEmpty()) throw new IllegalArgumentException("Missing SoC identity");
+        duration = integer(json.get("duration_ns"), 1, 121000000000L, "duration");
+        memoryPercent = (int) integer(json.get("memory_percent"), 0, 100, "memory percentage");
+        workingSet = (int) integer(json.get("working_set_mib"), 1, 16, "working set");
+        if ((workingSet & (workingSet - 1)) != 0) throw new IllegalArgumentException("Working set must be a power of two");
+        pin = json.getBoolean("pin_recorded_cpu");
+        JSONArray o = json.getJSONArray("offset_ns"), s = json.getJSONArray("span_ns"), g = json.getJSONArray("gpu_duty");
+        int bins = o.length();
+        if (bins < 1 || bins > 1200 || s.length() != bins || g.length() != bins) throw new IllegalArgumentException("Invalid interval count");
+        offsets = new long[bins]; spans = new long[bins]; gpuDuty = new double[bins];
+        String gpuMode = json.getString("gpu_mode");
+        if (!gpuMode.equals("off") && !gpuMode.equals("fixed") && !gpuMode.equals("kgsl")) throw new IllegalArgumentException("Invalid GPU mode");
+        long end = 0;
+        for (int i = 0; i < bins; ++i) {
+            offsets[i] = integer(o.get(i), 0, duration, "offset");
+            spans[i] = integer(s.get(i), 1, 5000000000L, "span");
+            if (offsets[i] != end) throw new IllegalArgumentException("Intervals must be contiguous");
+            end += spans[i];
+            Object duty = g.get(i);
+            if (!(duty instanceof Number)) throw new IllegalArgumentException("GPU duty must be numeric");
+            gpuDuty[i] = ((Number) duty).doubleValue();
+            if (!Double.isFinite(gpuDuty[i]) || gpuDuty[i] < 0 || gpuDuty[i] > 0.9 || (gpuMode.equals("off") && gpuDuty[i] != 0))
+                throw new IllegalArgumentException("Invalid GPU duty");
+        }
+        if (end != duration) throw new IllegalArgumentException("Duration does not match intervals");
+        JSONArray workers = json.getJSONArray("workers");
+        if (workers.length() < 1 || workers.length() > 16) throw new IllegalArgumentException("Expected 1-16 workers");
+        instructions = new long[workers.length()][bins]; cpus = new int[workers.length()][bins];
+        for (int w = 0; w < workers.length(); ++w) {
+            JSONObject worker = workers.getJSONObject(w);
+            JSONArray counts = worker.getJSONArray("instructions"), cores = worker.getJSONArray("cpus");
+            if (counts.length() != bins || cores.length() != bins) throw new IllegalArgumentException("Worker interval count mismatch");
+            for (int b = 0; b < bins; ++b) {
+                instructions[w][b] = integer(counts.get(b), 0, 10000000000L, "instructions");
+                cpus[w][b] = (int) integer(cores.get(b), -1, 255, "CPU index");
+            }
+        }
+    }
+}
