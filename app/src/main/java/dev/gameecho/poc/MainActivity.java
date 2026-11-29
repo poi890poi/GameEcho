@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.Choreographer;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -46,6 +47,18 @@ public final class MainActivity extends Activity {
     private Profile profile;
     private String profileHash;
     private volatile boolean running = false, interrupted = false;
+    private long nextFrameNs;
+    private final Choreographer.FrameCallback pacedFrame = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long timeNs) {
+            if (!running || profile == null) return;
+            if (timeNs >= nextFrameNs) {
+                surface.requestRender();
+                long period = profile.framePeriodNs;
+                nextFrameNs += ((timeNs - nextFrameNs) / period + 1) * period;
+            }
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
     private final Runnable frameTick = new Runnable() {
         @Override public void run() { if (running) { surface.requestRender(); handler.postDelayed(this, 17); } }
     };
@@ -187,7 +200,11 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         status.setText("Running… Keep this app visible. Backgrounding cancels the run.");
         long start = System.nanoTime() + 1000000000L; // Allocation/warm-up allowance; lateness is measured.
-        renderer.begin(p, start); handler.post(frameTick);
+        renderer.begin(p, start);
+        if (p.framePeriodNs > 0) {
+            nextFrameNs = start;
+            Choreographer.getInstance().postFrameCallback(pacedFrame);
+        } else handler.post(frameTick);
         coordinator.submit(() -> {
             ExecutorService workers = Executors.newFixedThreadPool(p.instructions.length);
             JSONObject report = new JSONObject();
@@ -195,6 +212,7 @@ public final class MainActivity extends Activity {
                 report.put("version", 1).put("profile_sha256", hash).put("kind", p.kind).put("device", Build.MODEL)
                         .put("soc", deviceSoc()).put("build_fingerprint", Build.FINGERPRINT)
                         .put("requested_duration_ns", p.duration).put("measurement", "runtime telemetry, not independent PMU validation");
+                report.put("work_start_monotonic_ns", start).put("frame_period_ns", p.framePeriodNs);
                 if (p.humanContext != null) report.put("human_context", new JSONObject(p.humanContext.toString()));
                 List<Future<String>> results = new ArrayList<>();
                 for (int i = 0; i < p.instructions.length; ++i) {
@@ -243,6 +261,7 @@ public final class MainActivity extends Activity {
                 workers.shutdownNow(); running = false;
                 handler.post(() -> {
                     handler.removeCallbacks(frameTick); startButton.setEnabled(profile != null); importButton.setEnabled(true); exportButton.setEnabled(true);
+                    Choreographer.getInstance().removeFrameCallback(pacedFrame);
                     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 });
             }
@@ -274,7 +293,7 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { showError(e); }
     }
     private void showError(Exception e) { status.setText("GameEcho: " + e.getMessage()); }
-    @Override protected void onPause() { cancelReplay(); handler.removeCallbacks(frameTick); super.onPause(); surface.onPause(); }
+    @Override protected void onPause() { cancelReplay(); handler.removeCallbacks(frameTick); Choreographer.getInstance().removeFrameCallback(pacedFrame); super.onPause(); surface.onPause(); }
     @Override protected void onResume() { super.onResume(); surface.onResume(); }
     @Override protected void onDestroy() { cancelReplay(); handler.removeCallbacksAndMessages(null); coordinator.shutdown(); super.onDestroy(); }
 }

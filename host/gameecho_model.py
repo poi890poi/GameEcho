@@ -6,6 +6,8 @@ import math
 
 
 PARAMETERS = {
+    'frame_period_ms': {'min': 8, 'max': 100, 'step': 1,
+                        'meaning': 'Requested surface frame period; available only when the base profile explicitly opts in'},
     'cpu_scale': {'min': 0.25, 'max': 2.0, 'step': 0.1,
                   'meaning': 'Multiplier of nominal work in every worker interval'},
     'memory_percent': {'min': 0, 'max': 100, 'step': 10,
@@ -36,9 +38,10 @@ def numeric(value, low, high, name, integer=False):
 
 
 def validate_profile(p):
-    if p.get('version') != 1 or p.get('kind') not in ('pmu-synthetic', 'synthetic-demo') or not p.get('soc'):
+    if p.get('version') != 1 or p.get('kind') not in ('pmu-synthetic', 'synthetic-demo', 'calibrated-load') or not p.get('soc'):
         raise ValueError('Expected a version 1 GameEcho profile')
     duration = numeric(p['duration_ns'], 1, 121e9, 'duration', True)
+    if 'frame_period_ms' in p: numeric(p['frame_period_ms'], 8, 100, 'frame period')
     spans, offsets, duties = p['span_ns'], p['offset_ns'], p['gpu_duty']
     if not 1 <= len(spans) <= 1200 or len(offsets) != len(spans) or len(duties) != len(spans):
         raise ValueError('Invalid interval count')
@@ -68,10 +71,12 @@ def validate_profile(p):
 
 def create(profile):
     validate_profile(profile)
-    return {'version': 1, 'mode': 'calibrated-load', 'base_profile': copy.deepcopy(profile),
+    result = {'version': 1, 'mode': 'calibrated-load', 'base_profile': copy.deepcopy(profile),
             'base_sha256': digest(profile), 'parameters': {
                 'cpu_scale': 1.0, 'memory_percent': profile['memory_percent'],
                 'working_set_mib': profile['working_set_mib'], 'gpu_scale': 1.0, 'gpu_bias': 0.0}}
+    if 'frame_period_ms' in profile: result['parameters']['frame_period_ms'] = profile['frame_period_ms']
+    return result
 
 
 def materialize(model, parameters=None):
@@ -81,8 +86,10 @@ def materialize(model, parameters=None):
     validate_profile(p)
     if digest(p) != model['base_sha256']: raise ValueError('Base profile hash mismatch')
     values = model['parameters'] if parameters is None else parameters
-    if set(values) != set(PARAMETERS): raise ValueError('Unknown or missing parameter')
-    for key, spec in PARAMETERS.items():
+    expected = set(PARAMETERS) - ({'frame_period_ms'} if 'frame_period_ms' not in p else set())
+    if set(values) != expected: raise ValueError('Unknown or missing parameter')
+    for key in values:
+        spec = PARAMETERS[key]
         value = values[key]
         if 'choices' in spec:
             numeric(value, 1, 16, key, True)
@@ -93,6 +100,7 @@ def materialize(model, parameters=None):
         worker['instructions'] = [int(round(n * values['cpu_scale'])) for n in worker['instructions']]
     p['memory_percent'] = values['memory_percent']
     p['working_set_mib'] = values['working_set_mib']
+    if 'frame_period_ms' in values: p['frame_period_ms'] = values['frame_period_ms']
     p['gpu_duty'] = [round(d * values['gpu_scale'] + values['gpu_bias'], 9) for d in p['gpu_duty']]
     p['gpu_mode'] = 'fixed' if any(p['gpu_duty']) else 'off'
     p['calibration'] = {'mode': 'calibrated-load', 'base_sha256': model['base_sha256'],
@@ -105,6 +113,7 @@ def materialize(model, parameters=None):
 def neighbors(model, parameters):
     """Deterministic single-coordinate proposals; no device feedback is invented."""
     for key, spec in PARAMETERS.items():
+        if key not in parameters: continue
         current = parameters[key]
         if 'choices' in spec:
             choices = spec['choices']; index = choices.index(current)

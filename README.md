@@ -6,6 +6,10 @@ GameEcho is a PC-assisted Android workload recording and replay experiment.
 
 Start with the [POC guide](docs/poc.md) for build, record, compile, replay, and comparison commands. See [validation results](docs/poc-validation.md) for observed checks and limitations.
 
+Version 0.3 adds optional `frame_period_ms` control and a [controlled non-root
+calibration workflow](docs/controlled-calibration.md). Device commands now stop
+work and verify the display is OFF, including after failures.
+
 Version 0.2 adds a [human hardware/game context guide](docs/human-context.md): read-only phone discovery, an interactive questionnaire, typed core/cache/DRAM wizards, source/assumption tracking, and context propagation into recordings, profiles, and Android results.
 
 ```sh
@@ -18,7 +22,7 @@ Read [the project specification](docs/project-specification.md) for the problem,
 
 The [parameterized model design](docs/parameterized-model.md) and [agent calibration tools](docs/agent-calibration.md) add a bounded `ask -> measure -> tell` workflow. Agents can tune CPU work, memory settings and synthetic GPU budgets, compare independent repeated measurements, retain negative results, and freeze a model before fresh validation. Full sensor collection and richer task/render graphs remain future work; the tools do not establish game equivalence by themselves.
 
-An [unrooted Genshin test](docs/unrooted-genshin.md) verified process CPU-time and surface-presentation collection on the S20 FE. Use `host/gameecho_unrooted.py` for bounded read-only measurements. Hardware PMU attachment was denied; DRAM throughput and workload power remain unavailable. The captured live scene was not controlled enough for calibration.
+An [unrooted Genshin test](docs/unrooted-genshin.md) verified process CPU-time and surface-presentation collection on the S20 FE. Use `host/gameecho_unrooted.py` for bounded measurements; its CLI puts the display to sleep afterward. Hardware PMU attachment was denied; DRAM throughput and workload power remain unavailable. The initial live scene was not controlled enough for calibration. See the subsequent [controlled scene study](docs/controlled-calibration.md) for the calibration method and results.
 
 The central principle is to preserve work and dependencies, then measure the resulting CPU load, GPU load, memory traffic, frame timing, and energy. Exact equivalence to an arbitrary game is not assumed. A separate calibrated-load mode may match selected measurements on a specific device, but must not be presented as a portable game benchmark.
 

@@ -14,7 +14,10 @@ not implemented by this command. Do not fill templates with guessed metrics.
 ## Prepare an immutable study
 
 Keep all generated files under ignored `artifacts/`. Start with a compiled real
-capture profile from the [POC workflow](poc.md), retaining human context.
+capture profile from the [POC workflow](poc.md), retaining human context, or an
+explicit `calibrated-load` synthetic seed when PMU access is unavailable. Never
+label estimated work units as measured instructions. The [controlled Genshin
+study](controlled-calibration.md) provides a physical non-root example.
 
 ```sh
 python host/gameecho_lab.py catalog
@@ -204,3 +207,26 @@ suffixes outside ignored directories too.
 
 Raw software-test and phone output remains in ignored `artifacts/lab-cli-smoke/`
 and `artifacts/lab-smoke/`. Only these small aggregate conclusions are committed.
+
+## Device completion invariant
+
+Every physical test batch must stop work, restore temporary settings, send
+`KEYCODE_SLEEP`, and verify `mScreenState=OFF`. Use `gameecho_device.test_device`
+around library calls; the standalone record/replay/capture CLIs and device tools
+already use it. Cleanup errors are failures, including when measurement succeeded.
+
+## Repair a measured rejected candidate
+
+When a candidate fixes one metric but worsens another, an agent can branch from
+that measured trial and change just one parameter:
+
+```sh
+python host/gameecho_lab.py ask --session artifacts/lab/session.json --parent-trial 1 --set cpu_scale 1.25 --hypothesis "Repair CPU deficit while retaining trial 1 cadence"
+```
+
+The proposal records `parent_trial`. Its other parameters stay identical to that
+parent. The evaluator still compares the new observation against the accepted
+incumbent and applies the original noise, improvement and regression limits.
+The rejected parent's status and evidence remain unchanged. Unmeasured, failed,
+out-of-range or pending parents cannot be used. This adds search routing, not a
+weaker acceptance rule.

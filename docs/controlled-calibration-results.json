@@ -1,0 +1,303 @@
+{
+  "apk_sha256": "c92b95fe9640a912c16fd3b15578a5dd271e1084baffc1f91ca8226252ba25ba",
+  "contract_sha256": "4d309e9117c0e04497d8ebc358f27a386169477bf5fc850a5da51263811d7fd6",
+  "date": "2026-11-29",
+  "development_gap_percent": {
+    "cpu_time": {
+      "baseline": 16.04192168765284,
+      "gap_reduction_percent": 82.28170583144752,
+      "selected": 2.842354874907148
+    },
+    "fps": {
+      "baseline": 99.28386661800721,
+      "gap_reduction_percent": 99.68426999380551,
+      "selected": 0.31346895822315807
+    },
+    "frame_p95": {
+      "baseline": 25.22156540290679,
+      "gap_reduction_percent": 1.1901413595566512,
+      "selected": 24.921393121519166
+    }
+  },
+  "evidence_bundle_sha256": "c6e00e38fa1ffc5097257a3c062637206e091e313079bef32a2d4ea0b43cdb66",
+  "holdout": {
+    "assessment": {
+      "claim": "Only the contracted metrics, windows, device and conditions",
+      "metrics": {
+        "cpu_time": {
+          "repeat_spread": 0.19483139189031445,
+          "signed_window_gaps": [
+            0.2551520000717423
+          ],
+          "window_gaps": [
+            0.2551520000717423
+          ],
+          "worst_gap": 0.2551520000717423
+        },
+        "fps": {
+          "repeat_spread": 0.007241325672569996,
+          "signed_window_gaps": [
+            -0.05524240318337622
+          ],
+          "window_gaps": [
+            0.05524240318337622
+          ],
+          "worst_gap": 0.05524240318337622
+        },
+        "frame_p95": {
+          "repeat_spread": 0.011256307436494915,
+          "signed_window_gaps": [
+            2.498496862343685
+          ],
+          "window_gaps": [
+            2.498496862343685
+          ],
+          "worst_gap": 2.498496862343685
+        }
+      },
+      "score": 2.498496862343685,
+      "stable": true,
+      "within_tolerance": false
+    },
+    "frozen_utc": "2026-11-29T15:27:45.228501+00:00",
+    "reference": {
+      "cpu_time": 1.2912743667948547,
+      "fps": 30.090491483384355,
+      "frame_p95": 33.962292
+    },
+    "reference_ranges": {
+      "cpu_time": [
+        1.2883008356545962,
+        1.292269930510639
+      ],
+      "fps": [
+        30.08870935116949,
+        30.099604103593435
+      ],
+      "frame_p95": [
+        33.958437,
+        33.984844
+      ]
+    },
+    "replay": {
+      "cpu_time": 1.3406950523942167,
+      "fps": 30.0073779302588,
+      "frame_p95": 42.44776
+    },
+    "replay_ranges": {
+      "cpu_time": [
+        1.3231341054657684,
+        1.3608712227950073
+      ],
+      "fps": [
+        30.005739178170856,
+        30.013050906858243
+      ],
+      "frame_p95": [
+        42.433178,
+        42.471407
+      ]
+    },
+    "selected_trial": 3,
+    "verdict": "not-validated"
+  },
+  "reference": {
+    "median": {
+      "cpu_time": 1.3035690593074167,
+      "fps": 30.091657932376535,
+      "frame_p95": 33.97349
+    },
+    "ranges": {
+      "cpu_time": [
+        1.2955720535595918,
+        1.3114482575857958
+      ],
+      "fps": [
+        30.083129013223594,
+        30.095646962020552
+      ],
+      "frame_p95": [
+        33.966927,
+        33.986198
+      ]
+    }
+  },
+  "scope": "Genshin Character Attributes preview on one unrooted SM8250 phone; calibrated synthetic load only",
+  "trials": [
+    {
+      "id": 0,
+      "median": {
+        "cpu_time": 1.0944515316688481,
+        "fps": 59.96781945710424,
+        "frame_p95": 25.404844
+      },
+      "parameters": {
+        "cpu_scale": 1.0,
+        "frame_period_ms": 16.666667,
+        "gpu_bias": 0.0,
+        "gpu_scale": 1.0,
+        "memory_percent": 20,
+        "working_set_mib": 4
+      },
+      "parent_trial": null,
+      "profile_sha256": "c4ae76f5b96a0d349006e03c75a365ab3cb0dd0292d43079e7f1177f34a5d198",
+      "ranges": {
+        "cpu_time": [
+          1.0743952381741912,
+          1.096108285425537
+        ],
+        "fps": [
+          59.95989034941216,
+          60.014381509508624
+        ],
+        "frame_p95": [
+          25.397552,
+          25.415833
+        ]
+      },
+      "score": 19.85677332360144,
+      "stable": true,
+      "status": "accepted"
+    },
+    {
+      "id": 1,
+      "median": {
+        "cpu_time": 1.0446771841442397,
+        "fps": 29.999302237444937,
+        "frame_p95": 42.438906
+      },
+      "parameters": {
+        "cpu_scale": 1.0,
+        "frame_period_ms": 33.333333,
+        "gpu_bias": 0.0,
+        "gpu_scale": 1.0,
+        "memory_percent": 20,
+        "working_set_mib": 4
+      },
+      "parent_trial": null,
+      "profile_sha256": "be0a1d6149273752d796991991f2aaea3f03d1f7239cdd4d885a6f27410c4ea4",
+      "ranges": {
+        "cpu_time": [
+          1.015842502982898,
+          1.0933147632311977
+        ],
+        "fps": [
+          29.995738876264387,
+          30.007323715603004
+        ],
+        "frame_p95": [
+          42.399062,
+          42.451667
+        ]
+      },
+      "score": 2.491771083865686,
+      "stable": true,
+      "status": "rejected"
+    },
+    {
+      "id": 2,
+      "median": {
+        "cpu_time": 1.021355617455896,
+        "fps": 29.527804141183736,
+        "frame_p95": 42.371093
+      },
+      "parameters": {
+        "cpu_scale": 1.0,
+        "frame_period_ms": 33.86,
+        "gpu_bias": 0.0,
+        "gpu_scale": 1.0,
+        "memory_percent": 20,
+        "working_set_mib": 4
+      },
+      "parent_trial": null,
+      "profile_sha256": "9ba20ebf060ed0a0a139bd882f0684bef3e5fb5e8a28d9ebc36f853411f0296b",
+      "ranges": {
+        "cpu_time": [
+          0.9949787050693535,
+          1.0768721007289597
+        ],
+        "fps": [
+          29.526581734186674,
+          29.531693606925465
+        ],
+        "frame_p95": [
+          42.347917,
+          42.371354
+        ]
+      },
+      "score": 2.471810520497012,
+      "stable": true,
+      "status": "rejected"
+    },
+    {
+      "id": 3,
+      "median": {
+        "cpu_time": 1.3406211180124223,
+        "fps": 29.997329925743838,
+        "frame_p95": 42.440157
+      },
+      "parameters": {
+        "cpu_scale": 1.25,
+        "frame_period_ms": 33.333333,
+        "gpu_bias": 0.0,
+        "gpu_scale": 1.0,
+        "memory_percent": 20,
+        "working_set_mib": 4
+      },
+      "parent_trial": 1,
+      "profile_sha256": "adb01f461ee9bd14bbdef304da25e251b2403e1ac1ec1011ab4d406bea7b5940",
+      "ranges": {
+        "cpu_time": [
+          1.2720380088400352,
+          1.3605036447978796
+        ],
+        "fps": [
+          29.997050332430582,
+          30.000451125326745
+        ],
+        "frame_p95": [
+          42.432916,
+          42.466666
+        ]
+      },
+      "score": 2.492139312151916,
+      "stable": true,
+      "status": "accepted"
+    },
+    {
+      "id": 4,
+      "median": {
+        "cpu_time": 1.2756853574804718,
+        "fps": 30.000033057052995,
+        "frame_p95": 42.420313
+      },
+      "parameters": {
+        "cpu_scale": 1.25,
+        "frame_period_ms": 33.333333,
+        "gpu_bias": 0.0,
+        "gpu_scale": 0.5,
+        "memory_percent": 20,
+        "working_set_mib": 4
+      },
+      "parent_trial": 3,
+      "profile_sha256": "712daea2ea4ac6ce532a379b942db074b376d2962cdf35a50ffa21546b637038",
+      "ranges": {
+        "cpu_time": [
+          1.2677269715043074,
+          1.2876262500621922
+        ],
+        "fps": [
+          29.996090472640468,
+          30.003716169876252
+        ],
+        "frame_p95": [
+          42.418489,
+          42.460625
+        ]
+      },
+      "score": 2.4862982872822315,
+      "stable": true,
+      "status": "rejected"
+    }
+  ]
+}

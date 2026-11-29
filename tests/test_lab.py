@@ -54,6 +54,16 @@ def baseline(s, values=None):
 
 
 class ModelTests(unittest.TestCase):
+    def test_explicit_frame_control_preserves_legacy_models(self):
+        m, _ = setup()
+        self.assertNotIn('frame_period_ms', m['parameters'])
+        p = m['base_profile']; p['kind'] = 'calibrated-load'; p['frame_period_ms'] = 16.666667
+        m = model.create(p)
+        result = model.materialize(m, dict(m['parameters'], frame_period_ms=33.333333))
+        self.assertAlmostEqual(result['frame_period_ms'], 33.333333)
+        self.assertEqual(result['workers'], p['workers'])
+        with self.assertRaises(ValueError): model.materialize(m, dict(m['parameters'], frame_period_ms=200))
+
     def test_identity_and_input_immutability(self):
         m, _ = setup(); original = copy.deepcopy(m)
         p = model.materialize(m)
@@ -126,6 +136,21 @@ class LabTests(unittest.TestCase):
         result = lab.tell(s, measured(s, 'tradeoff', {'instructions': [120, 120], 'cycles': [120, 120]}))
         self.assertLess(result['assessment']['score'], s['trials'][0]['assessment']['score'])
         self.assertEqual(result['status'], 'rejected')
+
+    def test_branch_repairs_rejected_trial_without_weakening_acceptance(self):
+        s = session(); baseline(s)
+        lab.propose(s, ('cpu_scale', 0.9), 'probe')
+        rejected = lab.tell(s, measured(s, 'rejected', {'instructions': [150, 150], 'cycles': [150, 150]}))
+        self.assertEqual(rejected['status'], 'rejected')
+        with self.assertRaises(ValueError): lab.propose(s, ('gpu_scale', 0.5), 'repair', parent=9)
+        with self.assertRaises(ValueError): lab.propose(s, parent=1)
+        trial = lab.propose(s, ('gpu_scale', 0.5), 'repair another dimension', parent=1)
+        self.assertEqual(trial['parent_trial'], 1)
+        self.assertEqual(trial['parameters']['cpu_scale'], 0.9)
+        self.assertEqual(s['best'], 0)
+        result = lab.tell(s, measured(s, 'repair', {'instructions': [110, 110], 'cycles': [110, 110]}))
+        self.assertEqual(result['status'], 'accepted')
+        self.assertEqual(s['trials'][1]['status'], 'rejected')
 
     def test_noise_is_inconclusive_not_success(self):
         s = session(); baseline(s); lab.propose(s)

@@ -73,7 +73,7 @@ Keep work outstanding instead of silently dropping it to reach a frame target.
 | CPU scheduling | Task DAG, worker pool, wake cadence, affinity policy, locks, barriers | Runqueue delay, utilization by core group, idle residency | Existing worker schedule and optional recorded-core pinning stay fixed during tuning |
 | Memory | Working set bytes, stride, sequential/random fraction, reuse distance, read/write ratio, shared/private fraction, concurrency | L1/L2/LLC misses, TLB events, memory-controller read/write bandwidth | Private 1-16 MiB allocation and existing memory kernel now; other patterns planned |
 | GPU | Pass DAG, geometry, shader ALU/texture mix, texture footprint, render-target dimensions, overdraw, blending, precision, queue depth | GPU time/busy/frequency, vendor counters, external energy | Existing GLES shader with wall-budget scale/bias now; pass model planned |
-| Frame | Release cadence, CPU-to-GPU dependencies, present mode, in-flight limit | Presented FPS, interval p50/p95/p99, jank, latency | No true game frame graph or pacing control yet |
+| Frame | Release cadence, CPU-to-GPU dependencies, present mode, in-flight limit | Presented FPS, interval p50/p95/p99, jank, latency | Optional vsync-based release period now; no true game frame graph |
 | Environment | Display content/brightness/Hz, radios, charging, ambient and starting thermal state | Whole-device power and temperature | Fixed experiment conditions, never optimized to hide workload mismatch |
 
 A future task descriptor could be:
@@ -107,12 +107,17 @@ nominal iteration budget, so it does not isolate DRAM traffic.
 | `working_set_mib` | 1, 2, 4, 8, 16 | Private allocation per memory worker |
 | `gpu_scale` | 0-2.0 | Multiply each base synthetic GPU duty |
 | `gpu_bias` | 0-0.9 | Add duty to each interval, including a GPU-off base |
+| `frame_period_ms` | 8-100, optional | Release synthetic frames through Choreographer; available only when the base profile opts in |
 
 GPU duty is `base_duty * gpu_scale + gpu_bias`. Any result above 0.9 is rejected,
 not clipped. Per-worker/interval CPU work must remain at most 10 billion nominal
 instructions. The existing limits remain: 16 workers, 1200 intervals and 121 s
 including jitter. At most 256 MiB is allocated across memory workers. Human
 context, SoC, worker mapping, timing and recorded affinity settings are preserved.
+
+Profiles without `frame_period_ms` retain the original 17 ms callback path.
+The optional cadence controls presentation release only; CPU workers remain
+independent, and this does not reproduce game frame dependencies.
 
 The renderer uses `glFinish` and a synthetic 60 Hz wall budget, which couples GPU
 submission and CPU waiting. Matching this duty does not reproduce a modern

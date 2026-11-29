@@ -12,6 +12,7 @@ final class Profile {
     final int memoryPercent, workingSet;
     final boolean pin;
     final long duration;
+    final long framePeriodNs;
     final String soc, kind;
     final JSONObject humanContext;
 
@@ -35,7 +36,14 @@ final class Profile {
         }
         if (integer(json.get("version"), 1, 1, "version") != 1) throw new IllegalArgumentException("Unsupported profile");
         kind = json.getString("kind");
-        if (!kind.equals("pmu-synthetic") && !kind.equals("synthetic-demo")) throw new IllegalArgumentException("Unknown profile kind");
+        if (!kind.equals("pmu-synthetic") && !kind.equals("synthetic-demo") && !kind.equals("calibrated-load")) throw new IllegalArgumentException("Unknown profile kind");
+        if (json.has("frame_period_ms")) {
+            Object value = json.get("frame_period_ms");
+            if (!(value instanceof Number)) throw new IllegalArgumentException("Frame period must be numeric");
+            double period = ((Number) value).doubleValue();
+            if (!Double.isFinite(period) || period < 8 || period > 100) throw new IllegalArgumentException("Invalid frame period");
+            framePeriodNs = Math.round(period * 1000000);
+        } else framePeriodNs = 0; // Existing profiles retain the original 17 ms callback path.
         soc = json.getString("soc");
         if (soc.isEmpty()) throw new IllegalArgumentException("Missing SoC identity");
         duration = integer(json.get("duration_ns"), 1, 121000000000L, "duration");

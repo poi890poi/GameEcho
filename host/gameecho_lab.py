@@ -178,15 +178,21 @@ def checked(s):
     return s['inputs']['model'], s['inputs']['contract'], s['inputs']['reference']
 
 
-def propose(s, change=None, hypothesis=None):
+def propose(s, change=None, hypothesis=None, parent=None):
     m, c, _ = checked(s)
     if s['phase'] != 'tuning': raise ValueError('Study is frozen; tuning is closed')
     if s['pending'] is not None:
-        if change: raise ValueError('Finish or fail the pending trial first')
+        if change or parent is not None: raise ValueError('Finish or fail the pending trial first')
         return s['trials'][s['pending']]
     if len(s['trials']) >= c['max_trials']: raise ValueError('Trial budget exhausted; freeze/report')
     best = s['trials'][s['best']] if s['best'] is not None else None
-    values = dict(best['parameters'] if best else m['parameters'])
+    source = best
+    if parent is not None:
+        if (type(parent) is not int or not 0 <= parent < len(s['trials']) or
+                'observation' not in s['trials'][parent] or not change):
+            raise ValueError('A measured parent trial and one explicit change are required')
+        source = s['trials'][parent]
+    values = dict(source['parameters'] if source else m['parameters'])
     key = None
     if not s['trials']:
         if change: raise ValueError('Measure the baseline first')
@@ -207,6 +213,7 @@ def propose(s, change=None, hypothesis=None):
     if any(t['parameters'] == values for t in s['trials']): raise ValueError('Parameter point already tested')
     profile = model.materialize(m, values)
     trial = {'id': len(s['trials']), 'parameters': values, 'changed_parameter': key, 'hypothesis': hypothesis,
+             'parent_trial': source['id'] if source else None,
              'profile_sha256': model.digest(profile), 'created_utc': utc(), 'status': 'pending'}
     s['pending'] = trial['id']; s['trials'].append(trial)
     return trial
@@ -282,7 +289,7 @@ def report(s):
                    'proc-task-clock': ['cpu_scale', 'memory_percent'],
                    'vendor-gpu-counter': ['gpu_scale', 'gpu_bias'],
                    'memory-controller-counter': ['memory_percent', 'working_set_mib'],
-                   'surface-present-trace': [], 'external-power-meter': [], 'power-rail-counter': []}
+                   'surface-present-trace': ['frame_period_ms'] if 'frame_period_ms' in s['inputs']['model']['parameters'] else [], 'external-power-meter': [], 'power-rail-counter': []}
     gaps = []
     if best:
         for key, assessment in best['assessment']['metrics'].items():
@@ -319,6 +326,7 @@ def main():
         p = commands.add_parser(name); p.add_argument('--session', required=True)
         if name == 'ask':
             p.add_argument('--set', nargs=2, metavar=('PARAMETER', 'JSON_VALUE')); p.add_argument('--hypothesis')
+            p.add_argument('--parent-trial', type=int, help='Branch from a measured trial, including a rejected candidate; acceptance still compares with the incumbent')
         if name == 'tell': p.add_argument('--observation', required=True)
         if name == 'fail': p.add_argument('--reason', required=True)
         if name == 'validate': p.add_argument('--reference', required=True); p.add_argument('--replay', required=True)
@@ -348,7 +356,7 @@ def main():
                 s = load(path)
                 if args.action == 'ask':
                     change = (args.set[0], json.loads(args.set[1])) if args.set else None
-                    result = propose(s, change, args.hypothesis)
+                    result = propose(s, change, args.hypothesis, args.parent_trial)
                 elif args.action == 'tell': result = tell(s, load(args.observation))
                 elif args.action == 'fail': result = fail(s, args.reason)
                 elif args.action == 'freeze': result = freeze(s)
