@@ -1,0 +1,21 @@
+name: Repository checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Review tracked artifacts and sizes
+        run: python tools/check_artifacts.py --commit HEAD
+      - name: Check whitespace
+        run: git show --format= --check HEAD

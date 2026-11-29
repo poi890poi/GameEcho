@@ -1,0 +1,47 @@
+# Local research and captures
+/artifacts/
+/work/
+/captures/
+/datasets/
+/telemetry/
+/screenshots/
+/results/raw/
+*.perfetto-trace
+*.gfxr
+*.perf.data
+perf.data*
+*.hprof
+*.trace
+*.etl
+*.npy
+*.npz
+*.pt
+*.pth
+*.onnx
+
+# Build output, dependencies and local configuration
+.gradle/
+.cxx/
+**/build/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+local.properties
+.idea/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pem
+*.key
+*.dpapi
+*.apk
+*.aab
+*.zip
+*.7z
+
+# OS files
+.DS_Store
+Thumbs.db
