@@ -13,6 +13,9 @@ perf.data*
 *.hprof
 *.trace
 *.context.json
+*.study.json
+*.observation.json
+*.model.json
 *.etl
 *.npy
 *.npz
