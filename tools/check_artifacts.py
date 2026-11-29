@@ -34,7 +34,7 @@ def main():
         changed = git("diff", "--cached", "--name-only", "-z", "--diff-filter=AMCR")
     changed_paths = {p.decode("utf-8") for p in changed.split(b"\0") if p}
     blocked_dirs = {"artifacts", "work", "captures", "datasets", "telemetry", "screenshots", "node_modules", ".venv", "__pycache__", ".gradle", ".cxx"}
-    blocked_suffixes = {".perfetto-trace", ".gfxr", ".hprof", ".trace", ".etl", ".npy", ".npz", ".pt", ".pth", ".onnx", ".apk", ".aab", ".zip", ".7z", ".jks", ".keystore", ".pem", ".key", ".dpapi"}
+    blocked_suffixes = {".perfetto-trace", ".pftrace", ".gfxr", ".hprof", ".trace", ".etl", ".npy", ".npz", ".pt", ".pth", ".onnx", ".apk", ".aab", ".zip", ".7z", ".jks", ".keystore", ".pem", ".key", ".dpapi"}
     failures = []
     total = 0
     payload = 0

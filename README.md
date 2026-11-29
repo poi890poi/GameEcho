@@ -18,6 +18,8 @@ Read [the project specification](docs/project-specification.md) for the problem,
 
 The [parameterized model design](docs/parameterized-model.md) and [agent calibration tools](docs/agent-calibration.md) add a bounded `ask -> measure -> tell` workflow. Agents can tune CPU work, memory settings and synthetic GPU budgets, compare independent repeated measurements, retain negative results, and freeze a model before fresh validation. Full sensor collection and richer task/render graphs remain future work; the tools do not establish game equivalence by themselves.
 
+An [unrooted Genshin test](docs/unrooted-genshin.md) verified process CPU-time and surface-presentation collection on the S20 FE. Use `host/gameecho_unrooted.py` for bounded read-only measurements. Hardware PMU attachment was denied; DRAM throughput and workload power remain unavailable. The captured live scene was not controlled enough for calibration.
+
 The central principle is to preserve work and dependencies, then measure the resulting CPU load, GPU load, memory traffic, frame timing, and energy. Exact equivalence to an arbitrary game is not assumed. A separate calibrated-load mode may match selected measurements on a specific device, but must not be presented as a portable game benchmark.
 
 ## Initial scope
@@ -37,6 +39,7 @@ The central principle is to preserve work and dependencies, then measure the res
 | `host/gameecho.py` | PC record/compile/replay/compare commands |
 | `host/gameecho_model.py` | Bounded parameters and compatible profile generation |
 | `host/gameecho_lab.py` | Agent proposals, independent-metric scoring, trial history and holdout gates |
+| `host/gameecho_unrooted.py` | Non-root process CPU and surface presentation measurements |
 | `native/` | PMU recorder, native replay workers, ARM64 kernels |
 | `app/` | Android app, profile validation, and synthetic GPU renderer |
 | `tests/` | Host compiler regression tests |
