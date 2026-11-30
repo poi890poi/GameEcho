@@ -14,6 +14,14 @@ task graphs, render passes and synchronized sensor adapters. The tool does not
 yet collect the complete metric set or autonomously establish game equivalence.
 Use the [agent tool guide](agent-calibration.md) for executable commands.
 
+The [installed Genshin analysis](apk-workload-analysis.md) supplies measured
+starting priors for CPU roles and core placement. It also found a 60 Hz game /
+120 Hz replay display mismatch and different surface geometry. Verify these
+conditions before tuning more work. Static APK markers cannot supply dynamic
+instruction counts, task dependencies, DRAM traffic or energy; unknown fields
+remain unknown. The findings do not alter the existing runtime or passed/failed
+calibration decisions.
+
 ## Model ownership and causal inputs
 
 Separate four objects:

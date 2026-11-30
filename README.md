@@ -26,6 +26,11 @@ An [unrooted Genshin test](docs/unrooted-genshin.md) verified process CPU-time a
 
 The central principle is to preserve work and dependencies, then measure the resulting CPU load, GPU load, memory traffic, frame timing, and energy. Exact equivalence to an arbitrary game is not assumed. A separate calibrated-load mode may match selected measurements on a specific device, but must not be presented as a portable game benchmark.
 
+The [installed-game analysis](docs/apk-workload-analysis.md) combines local APK
+inspection with a controlled scheduler trace. It identifies different CPU roles,
+an active EGL presentation path and a 60 Hz game / 120 Hz replay display mismatch.
+These findings guide new experiments; they do not establish energy equivalence.
+
 ## Initial scope
 
 - Rooted ARM64 recording phone with working ARM PMU access; replay phone with the same SoC.
@@ -44,6 +49,7 @@ The central principle is to preserve work and dependencies, then measure the res
 | `host/gameecho_model.py` | Bounded parameters and compatible profile generation |
 | `host/gameecho_lab.py` | Agent proposals, independent-metric scoring, trial history and holdout gates |
 | `host/gameecho_unrooted.py` | Non-root process CPU and surface presentation measurements |
+| `host/gameecho_apk.py` | Local APK split inventory with explicit static-evidence limits |
 | `native/` | PMU recorder, native replay workers, ARM64 kernels |
 | `app/` | Android app, profile validation, and synthetic GPU renderer |
 | `tests/` | Host compiler regression tests |
